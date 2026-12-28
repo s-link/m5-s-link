@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+
+# 作業用
+.claude/
+CLAUDE.local.md
+
+# Python
+__pycache__/
+*.pyc
+
+# PlatformIO の生成物と、手元に入れたビルド環境
+.pio/
+.tools/
+
+# ビルド済みのファームウェアは GitHub の Releases に置く
+firmware/
+
+# CI が取得する、ほかのリポジトリ
+.deps/
