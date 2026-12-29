@@ -8,14 +8,14 @@
 #include <M5Unified.h>
 
 #include "m5sticks3_board.h"
+#include "pin_ledc.h"
 #include "slink.h"
 #include "usb_midi.h"
 #include "version.h"
 
 // Grove 端子（HY2.0-4P）の信号線。黄 = G9、白 = G10
 static const uint8_t PIN_GPIO[m5sticks3::PIN_PORTS] = {9, 10};
-// 端子ごとに LEDC（PWM）のチャンネルを 1 つずつ使う
-static const uint8_t PIN_LEDC[m5sticks3::PIN_PORTS] = {0, 1};
+// LEDC（PWM）のチャンネルは pin_ledc::CHANNEL（pin_ledc.h）。端子ごとに別々のタイマーを使う
 static const uint32_t LEVEL_FREQUENCY_HZ = 1000;
 static const uint8_t LEVEL_BITS = 12;
 static const uint32_t SERVO_FREQUENCY_HZ = 50;
@@ -48,12 +48,12 @@ public:
     void pwmWrite(uint8_t pin, uint32_t duty) override {
         setOutput(pin, PIN_PWM, LEVEL_FREQUENCY_HZ, LEVEL_BITS);
         // 12 bit の PWM は、4096 で常時オンになる。100 % は常時オンにする
-        ledcWrite(PIN_LEDC[pin], duty >= m5sticks3::PWM_MAX ? (1u << LEVEL_BITS) : duty);
+        ledcWrite(pin_ledc::CHANNEL[pin], duty >= m5sticks3::PWM_MAX ? (1u << LEVEL_BITS) : duty);
     }
 
     void servoWrite(uint8_t pin, uint32_t pulseUs) override {
         setOutput(pin, PIN_SERVO, SERVO_FREQUENCY_HZ, SERVO_BITS);
-        ledcWrite(PIN_LEDC[pin], (pulseUs * (1u << SERVO_BITS) + SERVO_PERIOD_US / 2) / SERVO_PERIOD_US);
+        ledcWrite(pin_ledc::CHANNEL[pin], (pulseUs * (1u << SERVO_BITS) + SERVO_PERIOD_US / 2) / SERVO_PERIOD_US);
     }
 
     void pinRelease(uint8_t pin) override {
@@ -92,9 +92,9 @@ private:
     void setOutput(uint8_t pin, StickPinMode mode, uint32_t frequency, uint8_t bits) {
         if (mode_[pin] == mode) return;
         if (mode_[pin] == PIN_PWM || mode_[pin] == PIN_SERVO) ledcDetachPin(PIN_GPIO[pin]);
-        ledcSetup(PIN_LEDC[pin], frequency, bits);
-        ledcWrite(PIN_LEDC[pin], 0);
-        ledcAttachPin(PIN_GPIO[pin], PIN_LEDC[pin]);
+        ledcSetup(pin_ledc::CHANNEL[pin], frequency, bits);
+        ledcWrite(pin_ledc::CHANNEL[pin], 0);
+        ledcAttachPin(PIN_GPIO[pin], pin_ledc::CHANNEL[pin]);
         mode_[pin] = mode;
     }
 };
