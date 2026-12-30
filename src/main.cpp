@@ -67,11 +67,21 @@ public:
     }
 
     bool readAccel(float g[3]) override {
-        return M5.Imu.isEnabled() && M5.Imu.getAccel(&g[0], &g[1], &g[2]);
+        if (!refreshImu(m5::IMU_Class::sensor_mask_accel)) return false;
+        const auto &data = M5.Imu.getImuData();
+        g[0] = data.accel.x;
+        g[1] = data.accel.y;
+        g[2] = data.accel.z;
+        return true;
     }
 
     bool readGyro(float dps[3]) override {
-        return M5.Imu.isEnabled() && M5.Imu.getGyro(&dps[0], &dps[1], &dps[2]);
+        if (!refreshImu(m5::IMU_Class::sensor_mask_gyro)) return false;
+        const auto &data = M5.Imu.getImuData();
+        dps[0] = data.gyro.x;
+        dps[1] = data.gyro.y;
+        dps[2] = data.gyro.z;
+        return true;
     }
 
     int32_t batteryMilliVolts() override {
@@ -80,6 +90,17 @@ public:
     }
 
 private:
+    // センサーから新しい標本を取りこむ。M5.Imu.getAccel() / getGyro() は、前に読んでから
+    // 新しい標本が出ていないと false を返す（値は前のものが残っている）。続けて読むと
+    // 起きるので、それを測定の失敗にしない。一度も標本が取れていないときだけ false を返す。
+    bool refreshImu(uint8_t mask) {
+        if (!M5.Imu.isEnabled()) return false;
+        imu_seen_ |= (uint8_t)M5.Imu.update();
+        return (imu_seen_ & mask) != 0;
+    }
+
+    uint8_t imu_seen_ = 0;  // これまでに標本が取れたセンサー（sensor_mask_t のビット）
+
     StickPinMode mode_[m5sticks3::PIN_PORTS];
 
     void setInput(uint8_t pin, StickPinMode mode, uint8_t arduinoMode) {
