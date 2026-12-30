@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <Arduino.h>
 #include <M5Unified.h>
+#include <esp_system.h>
 
 #include "m5sticks3_board.h"
 #include "pin_ledc.h"
@@ -134,6 +135,21 @@ static const char *stateName(slink::PortState s) {
     return s == slink::OUTPUT_STATE ? "出力" : s == slink::INPUT_STATE ? "入力" : "―";
 }
 
+// 前の起動が終わった理由。勝手に再起動したときに、原因（電圧の低下、異常終了など）を画面で見分ける
+static const char *resetReasonName() {
+    switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "電源";
+    case ESP_RST_SW: return "再起動";
+    case ESP_RST_PANIC: return "異常終了";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT: return "応答なし";
+    case ESP_RST_BROWNOUT: return "電圧低下";
+    case ESP_RST_DEEPSLEEP: return "休止";
+    default: return "その他";
+    }
+}
+
 static void drawScreen() {
     const bool mounted = usb_midi::mounted();
     const bool alive = device.linkAlive();
@@ -161,7 +177,7 @@ static void drawScreen() {
     lcd.setCursor(8, 88);
     lcd.printf("ID %s", device_id);
     lcd.setCursor(8, 110);
-    lcd.printf("v%s", M5_SLINK_FIRMWARE_VERSION);
+    lcd.printf("v%s  起動: %s", M5_SLINK_FIRMWARE_VERSION, resetReasonName());
     lcd.endWrite();
 }
 
