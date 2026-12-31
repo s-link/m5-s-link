@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <Arduino.h>
 #include <M5Unified.h>
+#include <esp_system.h>
 
 #include "m5sticks3_board.h"
 #include "pin_ledc.h"
@@ -67,11 +68,21 @@ public:
     }
 
     bool readAccel(float g[3]) override {
-        return M5.Imu.isEnabled() && M5.Imu.getAccel(&g[0], &g[1], &g[2]);
+        if (!refreshImu(m5::IMU_Class::sensor_mask_accel)) return false;
+        const auto &data = M5.Imu.getImuData();
+        g[0] = data.accel.x;
+        g[1] = data.accel.y;
+        g[2] = data.accel.z;
+        return true;
     }
 
     bool readGyro(float dps[3]) override {
-        return M5.Imu.isEnabled() && M5.Imu.getGyro(&dps[0], &dps[1], &dps[2]);
+        if (!refreshImu(m5::IMU_Class::sensor_mask_gyro)) return false;
+        const auto &data = M5.Imu.getImuData();
+        dps[0] = data.gyro.x;
+        dps[1] = data.gyro.y;
+        dps[2] = data.gyro.z;
+        return true;
     }
 
     int32_t batteryMilliVolts() override {
@@ -80,6 +91,17 @@ public:
     }
 
 private:
+    // センサーから新しい標本を取りこむ。M5.Imu.getAccel() / getGyro() は、前に読んでから
+    // 新しい標本が出ていないと false を返す（値は前のものが残っている）。続けて読むと
+    // 起きるので、それを測定の失敗にしない。一度も標本が取れていないときだけ false を返す。
+    bool refreshImu(uint8_t mask) {
+        if (!M5.Imu.isEnabled()) return false;
+        imu_seen_ |= (uint8_t)M5.Imu.update();
+        return (imu_seen_ & mask) != 0;
+    }
+
+    uint8_t imu_seen_ = 0;  // これまでに標本が取れたセンサー（sensor_mask_t のビット）
+
     StickPinMode mode_[m5sticks3::PIN_PORTS];
 
     void setInput(uint8_t pin, StickPinMode mode, uint8_t arduinoMode) {
@@ -113,6 +135,21 @@ static const char *stateName(slink::PortState s) {
     return s == slink::OUTPUT_STATE ? "出力" : s == slink::INPUT_STATE ? "入力" : "―";
 }
 
+// 前の起動が終わった理由。勝手に再起動したときに、原因（電圧の低下、異常終了など）を画面で見分ける
+static const char *resetReasonName() {
+    switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "電源";
+    case ESP_RST_SW: return "再起動";
+    case ESP_RST_PANIC: return "異常終了";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT: return "応答なし";
+    case ESP_RST_BROWNOUT: return "電圧低下";
+    case ESP_RST_DEEPSLEEP: return "休止";
+    default: return "その他";
+    }
+}
+
 static void drawScreen() {
     const bool mounted = usb_midi::mounted();
     const bool alive = device.linkAlive();
@@ -140,7 +177,7 @@ static void drawScreen() {
     lcd.setCursor(8, 88);
     lcd.printf("ID %s", device_id);
     lcd.setCursor(8, 110);
-    lcd.printf("v%s", M5_SLINK_FIRMWARE_VERSION);
+    lcd.printf("v%s  起動: %s", M5_SLINK_FIRMWARE_VERSION, resetReasonName());
     lcd.endWrite();
 }
 
