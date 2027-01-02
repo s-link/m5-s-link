@@ -6,7 +6,7 @@ M5StickS3 を **S-LiNK 2.0 デバイス**にするファームウェアです。
 > **M5StickS3 の実機で、本体の機能を確かめました（2026-12-31）。**
 > MIDI 機器として認識され、ブラウザ（Web MIDI）から接続して、ボタン・センサー・Grove 端子を使えます。
 > Mac、Chromebook、iPad（ブラウザは Scrub）で確かめています（[確認の状況](#確認の状況)）。
-> ビルド済みのファームウェアは、まだ配布していません。
+> ビルド済みのファームウェアは、[Releases](https://github.com/s-link/m5-s-link/releases) にあります。書きこみ方は、下の「ビルド済みのファームウェアを書きこむ」を見てください。
 
 - 準拠する規格: [S-LiNK 2.0 規格書・機能表](https://github.com/s-link/s-link-spec) 文書の版 0.6（`version_minor` 2、`function_table_revision` 1）
 - 機種の識別子（`model_id`）: `education.s-link.m5-s-link.sticks3`
@@ -61,6 +61,22 @@ M5StickC・Plus・Plus2 は、USB をシリアル変換のチップで受けて�
 ### 画面
 
 「S-LiNK 2.0」の下に、通信の状態（USB 未接続 / USB 接続（待機中）/ 通信中）、G9・G10 の状態（入力 / 出力）、`device_id`、ファームウェアの版を表示します。
+
+## ビルド済みのファームウェアを書きこむ
+
+[Releases](https://github.com/s-link/m5-s-link/releases) から `m5-s-link-sticks3-v0.1.0.bin` を取ります。ブートローダーなども 1 つにまとめたファイルで、フラッシュの先頭（0x0）に書きこみます。
+
+書きこみには [esptool](https://docs.espressif.com/projects/esptool/) を使います。
+
+```sh
+python3 -m pip install esptool
+python3 -m esptool --chip esp32s3 write_flash 0x0 m5-s-link-sticks3-v0.1.0.bin
+```
+
+書きこむ前に、本体をダウンロードモードにします（下の「ビルドと書きこみ」の手順 1・2）。書きこみが終わったら、電源ボタンを 1 回押して再起動します。
+ポートが自動で見つからないときは、`--port` で指定します（macOS の例: `--port /dev/cu.usbmodem13101`）。
+
+> 配っているファイルそのものを実機に書きこむ確認は、まだ行っていません。実機で確かめたのは、同じソースから手元でビルドして書きこんだものです。
 
 ## ビルドと書きこみ
 
